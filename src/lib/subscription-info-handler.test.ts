@@ -16,7 +16,7 @@ const missing = await handleSubscriptionInfo(
 );
 assert.equal(missing.status, 400);
 assert.equal((await missing.json()).error, "shortUuid is required");
-assert.equal(missing.headers.get("cache-control"), "no-store");
+assert.equal(missing.headers.get("cache-control"), "private, no-store, max-age=0");
 
 const unconfigured = await handleSubscriptionInfo(
   new Request("https://subs.example/api/subscription-info?shortUuid=test"),
@@ -32,7 +32,7 @@ const notFound = await handleSubscriptionInfo(
   async () => new Response(null, { status: 404 }),
 );
 assert.equal(notFound.status, 404);
-assert.equal(notFound.headers.get("cache-control"), "no-store");
+assert.equal(notFound.headers.get("cache-control"), "private, no-store, max-age=0");
 
 let calls = 0;
 const valid = await handleSubscriptionInfo(
@@ -44,7 +44,7 @@ const valid = await handleSubscriptionInfo(
     calls++;
     assert.equal(String(url), "https://panel.example/api/sub/test/info");
     assert.equal(new Headers(options?.headers).get("authorization"), "Bearer test-token");
-    assert.equal(new Headers(options?.headers).get("x-remnawave-real-ip"), "192.0.2.1");
+    assert.equal(new Headers(options?.headers).get("x-remnawave-real-ip"), "127.0.0.1");
     assert.equal(options?.cache, "no-store");
     return Response.json({
       response: {
@@ -64,5 +64,5 @@ const valid = await handleSubscriptionInfo(
 );
 assert.equal(calls, 1);
 assert.equal(valid.status, 200);
-assert.equal(valid.headers.get("cache-control"), "no-store");
+assert.equal(valid.headers.get("cache-control"), "private, no-store, max-age=0");
 assert.equal((await valid.json()).status, "ACTIVE");

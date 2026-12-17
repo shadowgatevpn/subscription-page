@@ -1,39 +1,9 @@
-const REMNAWAVE_REAL_IP_HEADER = "x-remnawave-real-ip";
+import { panelHeaders } from "./panel-headers.ts";
+import { requestPanel } from "./panel-request.ts";
+import { failure } from "./private-response.ts";
+import { validSegment } from "./subscription-url.ts";
 
-const IGNORED_HEADERS = new Set([
-  "accept-encoding",
-  "alt-svc",
-  "authorization",
-  "cache-control",
-  "cf-access-client-id",
-  "cf-access-client-secret",
-  "cf-cache-status",
-  "cf-ray",
-  "connection",
-  "content-encoding",
-  "content-length",
-  "content-security-policy",
-  "cross-origin-opener-policy",
-  "cross-origin-resource-policy",
-  "expires",
-  "host",
-  "keep-alive",
-  "nel",
-  "origin-agent-cluster",
-  "pragma",
-  "proxy-authenticate",
-  "proxy-authorization",
-  "report-to",
-  "server",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
-  "x-api-key",
-  "x-forwarded-for",
-  "x-forwarded-proto",
-  "x-forwarded-scheme",
-]);
+export { getPassthroughResponseHeaders } from "./panel-headers.ts";
 
 const BROWSER_USER_AGENT_KEYWORDS = [
   "Mozilla",
@@ -90,101 +60,40 @@ export function getUpstreamSubscriptionUrl(
   shortUuid: string,
   clientType?: string,
 ): string {
+  if (!validSegment(shortUuid) || (clientType && !validSegment(clientType))) {
+    throw new TypeError("Invalid subscription route");
+  }
   const encodedShortUuid = encodeURIComponent(shortUuid);
   const encodedClientType = clientType ? `/${encodeURIComponent(clientType)}` : "";
   return new URL(`/api/sub/${encodedShortUuid}${encodedClientType}`, panelUrl).toString();
 }
 
-export async function handleSubscriptionPassthrough(request: Request): Promise<Response | null> {
-  const subscriptionRequest = getSubscriptionPassthroughRequest(request);
-  if (!subscriptionRequest) return null;
-  const forceRaw = subscriptionRequest.clientType === "raw";
-
-  const panelUrl = process.env.REMNAWAVE_PANEL_URL?.trim();
-  const apiToken = process.env.REMNAWAVE_API_TOKEN?.trim();
-
-  if (!panelUrl || !apiToken) {
-    return Response.json(
-      { error: "REMNAWAVE_PANEL_URL and REMNAWAVE_API_TOKEN are required" },
-      { status: 500 },
-    );
-  }
-
-  const upstreamResponse = await fetch(
-    getUpstreamSubscriptionUrl(
-      panelUrl,
-      subscriptionRequest.shortUuid,
-      forceRaw ? undefined : subscriptionRequest.clientType,
-    ),
-    {
-      headers: getRemnawavePassthroughHeaders(request, apiToken, forceRaw),
-      cache: "no-store",
-    },
-  );
-
-  return new Response(upstreamResponse.body, {
-    status: upstreamResponse.status,
-    headers: getPassthroughResponseHeaders(upstreamResponse.headers),
-  });
-}
-
-function getRemnawavePassthroughHeaders(
+export async function handleSubscriptionPassthrough(
   request: Request,
-  apiToken: string,
-  forceRaw = false,
-): Headers {
-  const headers = new Headers();
-
-  request.headers.forEach((value, key) => {
-    if (!IGNORED_HEADERS.has(key.toLowerCase())) {
-      headers.set(key, value);
-    }
-  });
-
-  if (forceRaw) {
-    headers.set("Accept", "*/*");
-    headers.set("user-agent", "Remnawave Subscription Page Raw");
-  } else {
-    if (!headers.has("accept")) headers.set("Accept", "*/*");
-    if (!headers.has("user-agent")) headers.set("user-agent", "Remnawave Subscription Page");
+  env: NodeJS.ProcessEnv = process.env,
+  fetcher: typeof fetch = fetch,
+): Promise<Response | null> {
+  const route = getSubscriptionPassthroughRequest(request);
+  if (!route) return null;
+  if (!["GET", "HEAD"].includes(request.method)) return failure(405);
+  if (!validSegment(route.shortUuid) || (route.clientType && !validSegment(route.clientType)))
+    return failure(400);
+  // The card endpoint normalizes a different response and has its own limits.
+  if (route.clientType?.toLowerCase() === "info") return failure(400);
+  const raw = route.clientType === "raw";
+  const panelUrl = env.REMNAWAVE_PANEL_URL?.trim();
+  const apiToken = env.REMNAWAVE_API_TOKEN?.trim();
+  if (!panelUrl || !apiToken) return failure(500, "Subscription service is not configured");
+  try {
+    const url = new URL(
+      getUpstreamSubscriptionUrl(panelUrl, route.shortUuid, raw ? undefined : route.clientType),
+    );
+    const headers = panelHeaders(request, env, apiToken, raw ? "raw" : "profile");
+    const result = await requestPanel("profile", request, url, headers, fetcher);
+    return request.method === "HEAD"
+      ? new Response(null, { status: result.status, headers: result.headers })
+      : result;
+  } catch {
+    return failure(500, "Subscription service is not configured");
   }
-  headers.set("Authorization", `Bearer ${apiToken}`);
-  headers.set(REMNAWAVE_REAL_IP_HEADER, getClientIp(request));
-
-  const caddyAuthApiToken = process.env.CADDY_AUTH_API_TOKEN?.trim();
-  if (caddyAuthApiToken) {
-    headers.set("X-Api-Key", caddyAuthApiToken);
-  }
-
-  const cloudflareAccessClientId = process.env.CLOUDFLARE_ZERO_TRUST_CLIENT_ID?.trim();
-  const cloudflareAccessClientSecret = process.env.CLOUDFLARE_ZERO_TRUST_CLIENT_SECRET?.trim();
-  if (cloudflareAccessClientId && cloudflareAccessClientSecret) {
-    headers.set("CF-Access-Client-Id", cloudflareAccessClientId);
-    headers.set("CF-Access-Client-Secret", cloudflareAccessClientSecret);
-  }
-
-  const egamesCookie = process.env.EGAMES_COOKIE?.trim();
-  if (egamesCookie) {
-    headers.set("Cookie", egamesCookie);
-  }
-
-  return headers;
-}
-
-export function getPassthroughResponseHeaders(responseHeaders: Headers): Headers {
-  const headers = new Headers();
-  responseHeaders.forEach((value, key) => {
-    if (!IGNORED_HEADERS.has(key.toLowerCase())) {
-      headers.set(key, value);
-    }
-  });
-  return headers;
-}
-
-function getClientIp(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0]?.trim() || "127.0.0.1";
-  }
-  return request.headers.get("x-real-ip") ?? "127.0.0.1";
 }

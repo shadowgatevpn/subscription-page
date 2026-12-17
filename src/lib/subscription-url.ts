@@ -56,3 +56,7 @@ export function getSubscriptionUrlForShortUuid(
   }
   return url.toString();
 }
+
+export function validSegment(value: string) {
+  return /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
