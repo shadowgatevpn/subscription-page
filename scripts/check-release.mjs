@@ -3,10 +3,13 @@ import { readFileSync, readdirSync } from "node:fs";
 
 export function verifyRelease(dockerfile, workflows) {
   const bases = dockerfile.split("\n").filter((line) => /^\s*FROM\s/i.test(line));
+  assert.equal(bases.pop(), "FROM scratch AS runtime");
   assert.equal(bases.length, 3);
+  assert.match(dockerfile, /^COPY --from=runtime-files \/ \/$/m);
+  assert.match(dockerfile, /^USER node$/m);
   assert.equal(new Set(bases.map((line) => line.split(/\s+/)[1])).size, 1);
   for (const base of bases) {
-    assert.match(base, /^FROM node:\d+-alpine@sha256:[a-f0-9]{64} AS (deps|build|runtime)$/);
+    assert.match(base, /^FROM node:\d+-alpine@sha256:[a-f0-9]{64} AS (deps|build|runtime-files)$/);
   }
   for (const workflow of workflows) {
     for (const line of workflow.split("\n")) {
@@ -20,6 +23,12 @@ export function verifyRelease(dockerfile, workflows) {
     assert.doesNotMatch(workflow, /pull_request_target/);
     if (/packages:\s*write/.test(workflow)) {
       assert.doesNotMatch(workflow, /pull_request\b/);
+      assert.match(workflow, /aquasec\/trivy:[0-9.]+@sha256:[a-f0-9]{64}\b/);
+      assert.match(workflow, /generator=docker\/buildkit-syft-scanner:stable-1@sha256:[a-f0-9]{64}\b/);
+      assert.match(workflow, /push-by-digest=true,name-canonical=true,push=true/);
+      const gate = workflow.indexOf("--severity HIGH,CRITICAL --exit-code 1");
+      assert.ok(gate > 0 && workflow.indexOf("docker buildx imagetools create") > gate);
+      assert.doesNotMatch(workflow, /continue-on-error|^\s*push: true$/m);
       assert.match(workflow, /needs: validate/);
       assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
     }
@@ -37,3 +46,7 @@ assert.throws(() => verifyRelease(dockerfile, ["- uses: actions/checkout@main"])
 assert.throws(() =>
   verifyRelease(dockerfile, ["on: pull_request\npermissions:\n  packages: write"]),
 );
+const release = workflows.find((workflow) => workflow.includes("packages: write"));
+assert.throws(() => verifyRelease(dockerfile, [release.replace("--exit-code 1", "--exit-code 0")]));
+assert.throws(() => verifyRelease(dockerfile, [release.replace(/@sha256:[0-9a-f]{64}/g, "")]));
+assert.throws(() => verifyRelease(dockerfile.replace("FROM scratch", "FROM node:latest"), workflows));
