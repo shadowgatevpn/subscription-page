@@ -57,16 +57,62 @@ jobs:
             type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push image
+      - name: Select the canonical repository
+        id: repository
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build a candidate without moving any release tags
+        id: candidate
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./Dockerfile
-          push: true
+          outputs: type=image,name=${{ steps.repository.outputs.name }},push-by-digest=true,name-canonical=true,push=true
           platforms: linux/amd64
-          sbom: true
+          attests: type=sbom,generator=docker/buildkit-syft-scanner:stable-1@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
           provenance: mode=max
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Inspect the exact linux/amd64 image before publishing tags
+        env:
+          REPOSITORY: ${{ steps.repository.outputs.name }}
+          DIGEST: ${{ steps.candidate.outputs.digest }}
+          TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          ref="$REPOSITORY@$DIGEST"
+          docker pull --platform linux/amd64 "$ref"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges "$ref" \
+            node -e 'const fs = require("node:fs"); if (process.getuid() === 0 || fs.existsSync("/usr/local/lib/node_modules") || !fs.existsSync(".output/server/index.mjs")) process.exit(1)'
+          work="$(mktemp -d "$RUNNER_TEMP/scan.XXXXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          docker image save --output "$work/image.tar" "$ref"
+          docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$work:/scan" "$TRIVY" --cache-dir /scan/cache image --timeout 12m --no-progress \
+            --scanners vuln --input /scan/image.tar --format json --list-all-pkgs --output /scan/report.json
+          docker run --rm --network none --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+            -v "$work:/scan:ro" "$TRIVY" convert --format table --severity HIGH,CRITICAL --exit-code 1 /scan/report.json
+          {
+            echo "Checked \`$GITHUB_SHA\` on linux/amd64, \`$ref\`"
+            jq -r '.Results | map(.Packages // [] | length) | add | "Packages: \(.)"' "$work/report.json"
+            docker image inspect --format 'Docker image ID: {{.Id}}' "$ref"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag the scanned index with its SBOM and provenance
+        env:
+          REPOSITORY: ${{ steps.repository.outputs.name }}
+          DIGEST: ${{ steps.candidate.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r tag; do
+            [[ "$tag" == "$REPOSITORY:"* ]]
+            args+=(--tag "$tag")
+          done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$REPOSITORY@$DIGEST"

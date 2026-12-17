@@ -231,6 +231,14 @@ Update all three Node image digests together after reviewing the upstream
 manifest and the linux/amd64 image. Resolve each action release to its full
 verified commit and update the version comment. Only the Docker publish job
 can write packages. Only the Pages deploy job gets Pages and OIDC write access.
+The release job pushes an untagged OCI index, pulls its linux/amd64 image,
+and checks the image as an unprivileged user. The runtime keeps Node and
+the Alpine package database. It excludes npm, Corepack and Yarn from all
+published layers. Trivy scans the saved image without registry credentials
+or access to the Docker socket. A failed scan or a HIGH or CRITICAL finding
+stops tag promotion. The job tags the original index, preserving its SBOM
+and provenance. Update the scanner and SBOM generator by digest as well.
+
 For each deploy record the Git revision, workflow run, image index, selected
 linux/amd64 manifest, configuration digest, SBOM, provenance and scan results.
 Compare Docker's image ID with the platform configuration and its repository
