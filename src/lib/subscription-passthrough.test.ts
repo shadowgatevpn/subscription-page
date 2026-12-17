@@ -90,7 +90,7 @@ let upstreamHeaders = new Headers();
 
 try {
   process.env.REMNAWAVE_PANEL_URL = "https://panel.example.com";
-  process.env.REMNAWAVE_API_TOKEN = "example-api-token";
+  delete process.env.REMNAWAVE_API_TOKEN;
   globalThis.fetch = (async (input, init) => {
     upstreamUrl = String(input);
     upstreamHeaders = new Headers(init?.headers);
@@ -111,6 +111,7 @@ try {
   assert.equal(upstreamUrl, "https://panel.example.com/api/sub/RUo2sPJ9Tz5tmTNm");
   assert.equal(upstreamHeaders.get("user-agent"), "Remnawave Subscription Page Raw");
   assert.equal(upstreamHeaders.get("accept"), "*/*");
+  assert.equal(upstreamHeaders.has("authorization"), false);
   assert.equal(response?.headers.get("content-type"), "text/plain; charset=utf-8");
   assert.equal(await response?.text(), "dmxlc3M6Ly9leGFtcGxl");
 } finally {

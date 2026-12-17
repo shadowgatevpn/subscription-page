@@ -53,7 +53,6 @@ function clientIp(request: Request, env: NodeJS.ProcessEnv) {
 export function panelHeaders(
   request: Request,
   env: NodeJS.ProcessEnv,
-  token: string,
   mode: "info" | "profile" | "raw",
 ): Headers {
   const headers = mode === "info" ? new Headers() : select(request.headers, CLIENT_HEADERS);
@@ -64,7 +63,6 @@ export function panelHeaders(
       mode === "raw" ? "Remnawave Subscription Page Raw" : "Remnawave Subscription Page",
     );
   }
-  headers.set("authorization", "Bearer " + token);
   headers.set("x-remnawave-real-ip", clientIp(request, env));
   const caddy = env.CADDY_AUTH_API_TOKEN?.trim();
   if (caddy) headers.set("x-api-key", caddy);

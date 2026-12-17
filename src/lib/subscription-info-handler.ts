@@ -10,13 +10,12 @@ export async function handleSubscriptionInfo(
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
   const panelUrl = env.REMNAWAVE_PANEL_URL?.trim();
-  const apiToken = env.REMNAWAVE_API_TOKEN?.trim();
-  if (!panelUrl || !apiToken) return failure(500, "Subscription service is not configured");
+  if (!panelUrl) return failure(500, "Subscription service is not configured");
   const shortUuid = getShortUuidFromSubscriptionInfoRequest(request.url, "");
   if (!shortUuid || !validSegment(shortUuid)) return failure(400, "shortUuid is required");
   try {
     const url = new URL("/api/sub/" + encodeURIComponent(shortUuid) + "/info", panelUrl);
-    const headers = panelHeaders(request, env, apiToken, "info");
+    const headers = panelHeaders(request, env, "info");
     return await requestPanel("info", request, url, headers, fetcher, (data) => {
       const payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(data));
       return Response.json(normalizeSubscriptionInfo(payload), { headers: privateHeaders() });

@@ -82,13 +82,12 @@ export async function handleSubscriptionPassthrough(
   if (route.clientType?.toLowerCase() === "info") return failure(400);
   const raw = route.clientType === "raw";
   const panelUrl = env.REMNAWAVE_PANEL_URL?.trim();
-  const apiToken = env.REMNAWAVE_API_TOKEN?.trim();
-  if (!panelUrl || !apiToken) return failure(500, "Subscription service is not configured");
+  if (!panelUrl) return failure(500, "Subscription service is not configured");
   try {
     const url = new URL(
       getUpstreamSubscriptionUrl(panelUrl, route.shortUuid, raw ? undefined : route.clientType),
     );
-    const headers = panelHeaders(request, env, apiToken, raw ? "raw" : "profile");
+    const headers = panelHeaders(request, env, raw ? "raw" : "profile");
     const result = await requestPanel("profile", request, url, headers, fetcher);
     return request.method === "HEAD"
       ? new Response(null, { status: result.status, headers: result.headers })
