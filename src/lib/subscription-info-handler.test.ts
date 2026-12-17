@@ -3,7 +3,6 @@ import { handleSubscriptionInfo } from "./subscription-info-handler.ts";
 
 const env = {
   REMNAWAVE_PANEL_URL: "https://panel.example",
-  REMNAWAVE_API_TOKEN: "test-token",
   SUBSCRIPTION_URL: "https://subs.example",
 };
 const noFetch: typeof fetch = async () => {
@@ -37,13 +36,13 @@ assert.equal(notFound.headers.get("cache-control"), "private, no-store, max-age=
 let calls = 0;
 const valid = await handleSubscriptionInfo(
   new Request("https://subs.example/api/subscription-info?shortUuid=test", {
-    headers: { "x-forwarded-for": "192.0.2.1, 192.0.2.2" },
+    headers: { "x-forwarded-for": "192.0.2.1, 192.0.2.2", authorization: "Bearer client" },
   }),
   env,
   async (url, options) => {
     calls++;
     assert.equal(String(url), "https://panel.example/api/sub/test/info");
-    assert.equal(new Headers(options?.headers).get("authorization"), "Bearer test-token");
+    assert.equal(new Headers(options?.headers).has("authorization"), false);
     assert.equal(new Headers(options?.headers).get("x-remnawave-real-ip"), "127.0.0.1");
     assert.equal(options?.cache, "no-store");
     return Response.json({

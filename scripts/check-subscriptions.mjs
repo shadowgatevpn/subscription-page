@@ -19,7 +19,7 @@ const panel = createServer((req, res) => {
     req.headers.cookie ||
     req.headers.referer ||
     req.headers["x-debug"] ||
-    req.headers.authorization !== "Bearer synthetic"
+    req.headers.authorization !== undefined
   )
     counts.invalidHeaders++;
   res.setHeader("cache-control", "public, max-age=3600");
@@ -74,7 +74,6 @@ const app = spawn(process.execPath, [".output/server/index.mjs"], {
     HOST: "127.0.0.1",
     PORT: String(port),
     REMNAWAVE_PANEL_URL: "http://127.0.0.1:" + panelPort,
-    REMNAWAVE_API_TOKEN: "synthetic",
     SUBSCRIPTION_URL: base,
   },
 });
@@ -93,6 +92,7 @@ async function check(path, status, agent = "Happ/4.0", signal) {
     headers: {
       "user-agent": agent,
       cookie: "synthetic=ignored",
+      authorization: "Bearer synthetic-client",
       referer: base + "/" + ids[0],
       "x-debug": ids[1],
     },

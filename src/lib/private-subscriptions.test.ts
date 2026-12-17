@@ -36,7 +36,7 @@ const reply: typeof fetch = async (input, init) => {
   const headers = new Headers(init?.headers);
   assert.equal(init?.cache, "no-store");
   assert.equal(init?.redirect, "manual");
-  assert.equal(headers.get("authorization"), "Bearer synthetic-service");
+  assert.equal(headers.has("authorization"), false);
   assert.equal(headers.get("x-remnawave-real-ip"), "127.0.0.1");
   for (const key of ["cookie", "referer", "origin", "x-debug", "x-forwarded-for", "x-real-ip"]) {
     assert.equal(headers.has(key), false, key);

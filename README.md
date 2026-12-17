@@ -19,7 +19,7 @@ For browser requests, subscription card data is loaded through a local server ro
 Browser -> GET /api/subscription-info?shortUuid={shortUuid} -> Remnawave GET /api/sub/{shortUuid}/info
 ```
 
-The card and profile handlers build authorization headers on the server. Keep the token out of every `VITE_*` variable.
+Both handlers read the public subscription endpoints using the short ID in the request. The server discards client authorization headers and ignores any legacy `REMNAWAVE_API_TOKEN`. Use a separate credential for operator tools.
 
 For VPN client requests, short subscription URLs are proxied before the React page
 renders:
@@ -61,7 +61,6 @@ Required server-side variables:
 | Variable | Purpose |
 | --- | --- |
 | `REMNAWAVE_PANEL_URL` | Base URL of the Remnawave panel, for example `https://panel.example.com`. |
-| `REMNAWAVE_API_TOKEN` | Remnawave API token used by the server route. Never expose this to the browser. |
 
 Public UI variables:
 
@@ -111,7 +110,6 @@ Example:
 
 ```bash
 REMNAWAVE_PANEL_URL=https://panel.example.com
-REMNAWAVE_API_TOKEN=remnawave_api_token
 SUBSCRIPTION_URL=https://vpn.example.com/placeholder
 VITE_PAGE_TITLE=Intezya VPN
 SUPPORT_URL=https://t.me/support
@@ -320,7 +318,7 @@ node_modules/.bin/tsc --noEmit
 
 ## Security Notes
 
-- Keep `REMNAWAVE_API_TOKEN` server-side only.
+- Remove `REMNAWAVE_API_TOKEN` from the runtime environment after verifying both handlers on the new image. Keep the prior configuration in the protected rollback snapshot until all replicas have migrated.
 - Do not prefix secrets with `VITE_`; Vite exposes `VITE_*` variables to browser code.
-- The browser calls only `/api/subscription-info`; it never calls Remnawave with the API token.
-- The local server route returns normalized card data, not the full Remnawave response.
+- The browser requests card data through `/api/subscription-info` on its own origin.
+- The server returns only the card fields needed by the page.
