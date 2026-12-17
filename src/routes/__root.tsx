@@ -10,7 +10,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import { reportRenderError } from "../lib/private-response";
 import { getClientNotFoundRedirectUrl } from "../lib/client-page-config";
 import {
   getNotFoundRedirectUrl,
@@ -34,7 +34,13 @@ export function NotFoundComponent() {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("/api/page-config", { cache: "no-store" })
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => controller.abort(), 10_000);
+    fetch("/api/page-config", {
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Failed to fetch page config");
         return (await response.json()) as RuntimePageConfig;
@@ -46,10 +52,13 @@ export function NotFoundComponent() {
       .catch(() => {
         if (cancelled) return;
         setRuntimeConfig(null);
-      });
+      })
+      .finally(() => window.clearTimeout(deadline));
 
     return () => {
       cancelled = true;
+      window.clearTimeout(deadline);
+      controller.abort();
     };
   }, []);
 
@@ -86,12 +95,11 @@ export function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    reportRenderError("root");
+  }, []);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -127,6 +135,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
+      { name: "referrer", content: "no-referrer" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: `${PAGE_TITLE} — VPN` },
       { name: "description", content: "Manage your VPN subscription and install the client app." },

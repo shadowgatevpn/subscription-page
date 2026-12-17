@@ -6,3 +6,9 @@ node_modules
 npm-debug.log*
 Dockerfile
 .DS_Store
+.env*
+.npmrc
+*.pem
+*.key
+*.log
+.secrets

@@ -19,7 +19,7 @@ For browser requests, subscription card data is loaded through a local server ro
 Browser -> GET /api/subscription-info?shortUuid={shortUuid} -> Remnawave GET /api/sub/{shortUuid}/info
 ```
 
-The Remnawave API token is read only by `src/routes/api/subscription-info.ts`. Do not expose it as a `VITE_*` variable.
+The card and profile handlers build authorization headers on the server. Keep the token out of every `VITE_*` variable.
 
 For VPN client requests, short subscription URLs are proxied before the React page
 renders:
@@ -34,10 +34,10 @@ The server keeps Remnawave response headers such as `subscription-userinfo`,
 subscription URL that opens the web page in a browser.
 
 For short subscription URLs such as `/<shortUuid>`, the `shortUuid` is read from
-the route and sent to `/api/subscription-info`. On `/`, the server falls back to
-the last path segment of `SUBSCRIPTION_URL`, falling back to
-`VITE_SUBSCRIPTION_URL`. There is no separate
-`REMNAWAVE_SUBSCRIPTION_SHORT_UUID` setting.
+the route and sent to `/api/subscription-info`. The API returns 400 for a
+missing identifier. Outside demo mode, `/` follows the not-found policy.
+Keep only a public template in `SUBSCRIPTION_URL` and `VITE_SUBSCRIPTION_URL`.
+Both are visible to every browser. Never put a real profile link there.
 
 ## Raw Subscription URL
 
@@ -79,7 +79,7 @@ Optional variables:
 | Variable | Purpose |
 | --- | --- |
 | `SUPPORT_URL` | Runtime support link shown as the Telegram/support button. Preferred for Docker/Dokploy because it is read from the running container environment through `/api/page-config`. If both `SUPPORT_URL` and `VITE_SUPPORT_URL` are empty, the support button is hidden. |
-| `SUBSCRIPTION_URL` | Runtime public subscription URL/template shown, copied, and used as the server fallback for `/api/subscription-info` on `/`. Preferred over `VITE_SUBSCRIPTION_URL`. |
+| `SUBSCRIPTION_URL` | Runtime public template for copy and import buttons. Preferred over `VITE_SUBSCRIPTION_URL`. |
 | `SUBSCRIPTION_NOT_FOUND_REDIRECT_URL` | Runtime browser redirect URL used when subscription info cannot be loaded. Preferred over `VITE_SUBSCRIPTION_NOT_FOUND_REDIRECT_URL`. |
 | `NOT_FOUND_REDIRECT_URL` | Runtime browser redirect URL used for unmatched 404 routes. Preferred over `VITE_NOT_FOUND_REDIRECT_URL`. |
 | `CADDY_AUTH_API_TOKEN` | Optional `X-Api-Key` header for protected panel access. |
@@ -112,7 +112,7 @@ Example:
 ```bash
 REMNAWAVE_PANEL_URL=https://panel.example.com
 REMNAWAVE_API_TOKEN=remnawave_api_token
-SUBSCRIPTION_URL=https://vpn.example.com/subscription/user/abc123def456
+SUBSCRIPTION_URL=https://vpn.example.com/placeholder
 VITE_PAGE_TITLE=Intezya VPN
 SUPPORT_URL=https://t.me/support
 SUBSCRIPTION_NOT_FOUND_REDIRECT_URL=https://example.com/support/subscription-not-found
@@ -122,8 +122,7 @@ VITE_USE_MOCK_SUBSCRIPTION_INFO=false
 
 ## Subscription Load Failure
 
-On page load, the browser requests `/api/subscription-info`; on short routes it
-uses `/api/subscription-info?shortUuid=<shortUuid>`. If the request fails because
+On a short route, the browser requests `/api/subscription-info?shortUuid=<shortUuid>`. If the request fails because
 the subscription cannot be fetched from Remnawave, the page checks
 `SUBSCRIPTION_NOT_FOUND_REDIRECT_URL`, then falls back to
 `VITE_SUBSCRIPTION_NOT_FOUND_REDIRECT_URL`.
@@ -177,8 +176,8 @@ Docker image to GitHub Container Registry:
 ghcr.io/shadowgatevpn/subscription-page
 ```
 
-The workflow runs on pushes to `main`, version tags matching `v*`, and manual
-dispatch. It authenticates to `ghcr.io` with the built-in `GITHUB_TOKEN`, so no
+Publishing requires successful validation on `main` or a protected version tag
+matching `v*`. The same restriction applies to manual dispatch. It authenticates to `ghcr.io` with the built-in `GITHUB_TOKEN`, so no
 registry secret is required. It publishes tags from the branch/tag name, a
 `sha-<commit>` tag, and `latest` for the default branch.
 
@@ -186,6 +185,59 @@ The image is built from the root `Dockerfile`. The Docker build sets
 `DOCKER_BUILD=true`, which makes `vite.config.ts` produce a Nitro `node-server`
 output under `.output`. The runtime image serves that output on `PORT`, defaulting
 to `3000`.
+
+## Release checks and rollback
+
+Use Node.js 22 and Chrome. Set `CHROME_BIN` if Chrome is outside
+`/usr/bin/google-chrome`. Run the following in a clean checkout.
+
+```bash
+node scripts/check-release.mjs
+npm ci --ignore-scripts
+node --experimental-strip-types --test --test-concurrency=2 'src/**/*.test.ts' 'src/**/*.test.mjs'
+node_modules/.bin/tsc --noEmit
+DOCKER_BUILD=true npm run build
+node scripts/check-subscriptions.mjs
+```
+
+The last check starts the compiled server and a synthetic panel on loopback.
+It checks two independent users, the browser handoff to Happ, raw and named
+formats, errors, request cancellation and recovery. External requests are
+blocked in the browser fixture. No panel token or user data is required.
+
+| Per process | Requests in flight | Decoded bytes | Deadline |
+| --- | ---: | ---: | ---: |
+| Subscription card | 12 | 256 KiB | 6 s |
+| Client profile | 8 | 4 MiB | 12 s |
+
+Each process accepts up to 35 MiB of decoded payloads across the two pools
+before allowing for buffers, encoding and JSON overhead. Small cards have
+their own pool so slow downloads cannot exhaust it. The server buffers each
+profile before sending it so the client never imports a truncated profile.
+Excess concurrency returns 503, a deadline returns 504, and malformed or
+oversized data returns 502. The server cancels on disconnect and never retries.
+The browser gives each card and configuration request ten seconds.
+
+Personal responses and errors carry private no-store headers and a no-referrer
+policy. Exclude paths and query strings from access logs, tracing and analytics.
+Keep shared caches disabled on all subscription routes. The server forwards
+only the device and format headers listed in `src/lib/panel-headers.ts`.
+By default the upstream address field is loopback. Set
+`REMNAWAVE_TRUST_PROXY=traefik` only if a network policy restricts the listener
+to a proxy that replaces both forwarding headers. The real IP must match the
+last forwarding hop. Never use these headers as authorization.
+
+Update all three Node image digests together after reviewing the upstream
+manifest and the linux/amd64 image. Resolve each action release to its full
+verified commit and update the version comment. Only the Docker publish job
+can write packages. Only the Pages deploy job gets Pages and OIDC write access.
+For each deploy record the Git revision, workflow run, image index, selected
+linux/amd64 manifest, configuration digest, SBOM, provenance and scan results.
+Compare Docker's image ID with the platform configuration and its repository
+digest with the published reference. Keep the previous pinned image and
+configuration available for rollback. Deploy to one replica at a time and
+check a synthetic profile, the browser card and the fallback route before
+continuing. If any check fails, restore the previous pair and repeat checks.
 
 ## Development
 

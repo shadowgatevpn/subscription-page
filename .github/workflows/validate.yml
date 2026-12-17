@@ -3,8 +3,7 @@ name: Validate subscription page
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -21,11 +20,15 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: npm ci
+      - run: node scripts/check-release.mjs
+      - run: npm ci --ignore-scripts
+      - run: node --experimental-strip-types --test --test-concurrency=2 'src/**/*.test.ts' 'src/**/*.test.mjs'
+      - run: node_modules/.bin/tsc --noEmit
       - name: Build the server
         run: |
           DOCKER_BUILD=true npm run build
           test -s .output/server/index.mjs
+          node scripts/check-subscriptions.mjs
       - name: Build the static site with synthetic data
         env:
           GITHUB_PAGES: "true"

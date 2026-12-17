@@ -571,7 +571,13 @@ export function Index({ shortUuid }: { shortUuid?: string }) {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("/api/page-config", { cache: "no-store" })
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => controller.abort(), 10_000);
+    fetch("/api/page-config", {
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Failed to fetch page config");
         return (await response.json()) as RuntimePageConfig;
@@ -583,10 +589,13 @@ export function Index({ shortUuid }: { shortUuid?: string }) {
       .catch(() => {
         if (cancelled) return;
         setRuntimeConfig(null);
-      });
+      })
+      .finally(() => window.clearTimeout(deadline));
 
     return () => {
       cancelled = true;
+      window.clearTimeout(deadline);
+      controller.abort();
     };
   }, []);
 
@@ -617,7 +626,13 @@ export function Index({ shortUuid }: { shortUuid?: string }) {
       };
     }
 
-    fetch(subscriptionInfoPath, { cache: "no-store" })
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => controller.abort(), 10_000);
+    fetch(subscriptionInfoPath, {
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    })
       .then(readSubscriptionInfoResponse)
       .then((data) => {
         if (cancelled) return;
@@ -642,10 +657,13 @@ export function Index({ shortUuid }: { shortUuid?: string }) {
           return;
         }
         setSubscriptionFailed(true);
-      });
+      })
+      .finally(() => window.clearTimeout(deadline));
 
     return () => {
       cancelled = true;
+      window.clearTimeout(deadline);
+      controller.abort();
     };
   }, [rootNotFound, runtimeConfig, subscriptionInfoPath, subscriptionNotFoundRedirectUrl]);
 
