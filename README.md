@@ -39,6 +39,19 @@ missing identifier. Outside demo mode, `/` follows the not-found policy.
 Keep only a public template in `SUBSCRIPTION_URL` and `VITE_SUBSCRIPTION_URL`.
 Both are visible to every browser. Never put a real profile link there.
 
+## Browser privacy
+
+The production build serves Geist and Inter from its own origin. Opening a
+subscription does not contact a font provider. The browser test blocks and
+reports any off-site request while loading two profiles and both error pages.
+It also checks Cyrillic and Latin font loading, connection hints and the
+profile passed to the selected client. Downloads and imports still require
+a user action.
+
+The font packages include the SIL Open Font License. Keep
+[Geist](public/licenses/geist.txt) and [Inter](public/licenses/inter.txt)
+in sync with the pinned packages when updating them.
+
 ## Raw Subscription URL
 
 Use the local `raw` suffix when a client must receive the standard Base64
