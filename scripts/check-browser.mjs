@@ -1,6 +1,51 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
+async function checkRoutingNotice(page) {
+  const section = page.getByRole("complementary");
+  const details = section.locator("details");
+  await section.waitFor({ timeout: 5000 });
+  assert.equal(await section.count(), 1);
+  assert.equal(await details.evaluate((node) => node.open), false);
+  assert.equal(await section.locator("a, img, iframe, script").count(), 0);
+  assert.equal(
+    await section.evaluate((node) => {
+      const link = document.querySelector('a[href^="happ://add/"]');
+      return Boolean(link && node.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+    true,
+  );
+  const summary = section.locator("summary");
+  await summary.press("Enter");
+  await section.getByRole("list").waitFor({ timeout: 3000 });
+  const languages = ["Русский", "English", "Español", "Deutsch"];
+  for (const [i, code] of ["ru", "en", "es", "de"].entries()) {
+    if (i > 0) {
+      const trigger = page
+        .locator('button[aria-haspopup="dialog"]')
+        .filter({ hasText: languages[i - 1] });
+      await trigger.click({ timeout: 3000 });
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: new RegExp(languages[i]) })
+        .click({ timeout: 3000 });
+      await page.getByRole("dialog").waitFor({ state: "detached", timeout: 3000 });
+      await page.locator('aside[lang="' + code + '"]').waitFor({ timeout: 3000 });
+    }
+    const width = [390, 320, 375, 360][i];
+    await page.setViewportSize({ width, height: 844 });
+    assert.equal(await section.getAttribute("lang"), code);
+    assert.equal(await section.getByRole("listitem").count(), 5);
+    assert.match(await section.locator(":scope > p").innerText(), /\bIP\b/);
+    assert.match(await section.innerText(), /Ozon.*Wildberries/);
+    assert.match(await section.innerText(), /URI/);
+    assert.equal(await section.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+  }
+  await summary.press("Space");
+  assert.equal(await details.evaluate((node) => node.open), false);
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 // Use a fresh browser context. Never navigate to an external site or launch a VPN client.
 export async function checkBrowser(base, ids) {
   const browser = await chromium.launch({
@@ -75,6 +120,7 @@ export async function checkBrowser(base, ids) {
           undefined,
           { timeout: 5000 },
         );
+        if (id === ids[0]) await checkRoutingNotice(page);
         await page.locator('a[href^="happ://add/"]').first().click({ timeout: 5000 });
         assert.equal(await page.evaluate(() => window.selectedProfile), base + "/" + id);
         await page.evaluate(() => {

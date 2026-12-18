@@ -916,6 +916,8 @@ export function Index({ shortUuid }: { shortUuid?: string }) {
               {/* Client toggle */}
               <ClientToggle os={os} client={client} setClient={setClient} />
 
+              <RoutingNotice t={t} lang={lang.code} />
+
               {/* Timeline */}
               <div className="mt-10">
                 <AnimatePresence mode="wait">
@@ -1300,6 +1302,38 @@ function formatSubscriptionDeepLink(guide: ClientGuide, subscriptionUrl: string)
     ? btoa(subscriptionUrl)
     : encodeURIComponent(subscriptionUrl);
   return `${guide.deepLink}${value}`;
+}
+
+function RoutingNotice({ t, lang }: { t: Translation; lang: LangCode }) {
+  return (
+    <aside
+      lang={lang}
+      aria-label={t.routeDetails}
+      className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm leading-relaxed sm:px-5 sm:py-4"
+    >
+      <p>{t.routeNotice}</p>
+      <details className="group mt-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-medium focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+          {t.routeDetails}
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          />
+        </summary>
+        <div className="space-y-3 pb-1 text-muted-foreground">
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>{t.routeBanks}</li>
+            <li>{t.routePublic}</li>
+            <li>{t.routeStores}</li>
+            <li>{t.routeMaps}</li>
+            <li>{t.routeFood}</li>
+          </ul>
+          <p>{t.routeOther}</p>
+          <p>{t.routeLimits}</p>
+        </div>
+      </details>
+    </aside>
+  );
 }
 
 function ClientSteps({

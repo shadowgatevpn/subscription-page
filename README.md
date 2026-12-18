@@ -54,6 +54,19 @@ neutral upstream user agent so Remnawave selects its `XRAY_BASE64` fallback.
 The ordinary `/<shortUuid>` URL keeps its existing browser and client-specific
 format selection.
 
+## Direct connections
+
+Before import, the page explains when a service can see the subscriber’s
+public IP address. Users can expand the notice to see the service groups
+covered by split routing. A single URI does not carry the full profile’s
+routing rules.
+
+The notice uses local translations and makes no network requests. When
+changing the direct service list or a profile’s exceptions, review all four
+translations in `src/lib/i18n.ts` and update `src/lib/routing-notice.test.ts`
+in the same release. The browser check covers keyboard navigation, placement
+before import and mobile widths in each language.
+
 ## Environment
 
 Required server-side variables:
