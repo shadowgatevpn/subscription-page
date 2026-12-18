@@ -239,7 +239,16 @@ to a proxy that replaces both forwarding headers. The real IP must match the
 last forwarding hop. Never use these headers as authorization.
 
 Update all three Node image digests together after reviewing the upstream
-manifest and the linux/amd64 image. Resolve each action release to its full
+manifest and the linux/amd64 image. The published platform is linux/amd64.
+The pinned base ships BusyBox 1.38.0-r9. Until the base includes the fix,
+use the three matching x86_64 packages from the Alpine 3.25 main repository.
+Check their signatures with the base image’s trusted keys, record their
+SHA-256 digests in the Dockerfile and update the package versions in
+`scripts/check-release.mjs`. BuildKit verifies the downloads and apk checks
+the signatures offline. If Alpine removes a file, review a newer signed set
+or update the base and verify its installed versions before removing the pins.
+
+Resolve each action release to its full
 verified commit and update the version comment. Only the Docker publish job
 can write packages. Only the Pages deploy job gets Pages and OIDC write access.
 The release job pushes an untagged OCI index, pulls its linux/amd64 image,

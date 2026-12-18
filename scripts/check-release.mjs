@@ -11,6 +11,25 @@ export function verifyRelease(dockerfile, workflows) {
   for (const base of bases) {
     assert.match(base, /^FROM node:\d+-alpine@sha256:[a-f0-9]{64} AS (deps|build|runtime-files)$/);
   }
+  const files = dockerfile.split(" AS runtime-files\n")[1]?.split("\nFROM scratch")[0];
+  assert.ok(files);
+  const patches = files.split("\n").filter((line) => /^\s*ADD\b/i.test(line));
+  const names = ["busybox", "busybox-binsh", "ssl_client"].map((name) => name + "-1.38.0-r13.apk");
+  assert.equal(patches.length, names.length);
+  for (const [i, line] of patches.entries()) {
+    const [add, checksum, url, dest, ...extra] = line.split(/\s+/);
+    assert.equal(add, "ADD");
+    assert.match(checksum, /^--checksum=sha256:[a-f0-9]{64}$/);
+    assert.equal(url, "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/" + names[i]);
+    assert.equal(dest, "/tmp/alpine-fixes/" + names[i]);
+    assert.equal(extra.length, 0);
+  }
+  assert.equal(new Set(patches.map((line) => line.split(" ")[1])).size, names.length);
+  assert.match(
+    files,
+    /^RUN --network=none apk --no-network add \/tmp\/alpine-fixes\/\*\.apk && rm -rf \/tmp\/alpine-fixes$/m,
+  );
+  assert.doesNotMatch(files, /--allow-untrusted/);
   for (const workflow of workflows) {
     for (const line of workflow.split("\n")) {
       if (/\buses\s*:/.test(line)) {
@@ -24,7 +43,10 @@ export function verifyRelease(dockerfile, workflows) {
     if (/packages:\s*write/.test(workflow)) {
       assert.doesNotMatch(workflow, /pull_request\b/);
       assert.match(workflow, /aquasec\/trivy:[0-9.]+@sha256:[a-f0-9]{64}\b/);
-      assert.match(workflow, /generator=docker\/buildkit-syft-scanner:stable-1@sha256:[a-f0-9]{64}\b/);
+      assert.match(
+        workflow,
+        /generator=docker\/buildkit-syft-scanner:stable-1@sha256:[a-f0-9]{64}\b/,
+      );
       assert.match(workflow, /push-by-digest=true,name-canonical=true,push=true/);
       const gate = workflow.indexOf("--severity HIGH,CRITICAL --exit-code 1");
       assert.ok(gate > 0 && workflow.indexOf("docker buildx imagetools create") > gate);
@@ -49,4 +71,15 @@ assert.throws(() =>
 const release = workflows.find((workflow) => workflow.includes("packages: write"));
 assert.throws(() => verifyRelease(dockerfile, [release.replace("--exit-code 1", "--exit-code 0")]));
 assert.throws(() => verifyRelease(dockerfile, [release.replace(/@sha256:[0-9a-f]{64}/g, "")]));
-assert.throws(() => verifyRelease(dockerfile.replace("FROM scratch", "FROM node:latest"), workflows));
+assert.throws(() =>
+  verifyRelease(dockerfile.replace("FROM scratch", "FROM node:latest"), workflows),
+);
+assert.throws(() =>
+  verifyRelease(dockerfile.replace(/--checksum=sha256:[a-f0-9]{64} /, ""), workflows),
+);
+assert.throws(() =>
+  verifyRelease(dockerfile.replace("1.38.0-r13.apk", "1.38.0-r9.apk"), workflows),
+);
+assert.throws(() =>
+  verifyRelease(dockerfile.replace("apk --no-network", "apk --allow-untrusted"), workflows),
+);
