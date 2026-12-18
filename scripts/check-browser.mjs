@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
+async function checkLocalFonts(page) {
+  const local = await page.evaluate(async () => {
+    const hints = document.querySelectorAll('link[rel="preconnect"], link[rel="dns-prefetch"]');
+    if ([...hints].some((el) => new URL(el.href).origin !== location.origin)) return false;
+    for (const family of ["Geist Variable", "Inter Variable"]) {
+      for (const text of ["Subscription", "Подписка"]) {
+        const faces = await document.fonts.load(`500 16px "${family}"`, text);
+        if (!faces.length || faces.some((face) => face.status !== "loaded")) return false;
+      }
+    }
+    return getComputedStyle(document.body).fontFamily.startsWith('"Geist Variable"');
+  });
+  assert.equal(local, true, "load local fonts for both alphabets without third-party hints");
+}
+
 async function checkRoutingNotice(page) {
   const section = page.getByRole("complementary");
   const details = section.locator("details");
@@ -70,7 +85,7 @@ export async function checkBrowser(base, ids) {
       if (contains(req.headers().referer ?? "")) violations.push("referer");
       if (contains(req.postData() ?? "")) violations.push("body");
       if (url.origin !== base) {
-        if (contains(req.url())) violations.push("external");
+        violations.push(contains(req.url()) ? "external with marker" : "external");
         return route.abort();
       }
       if (
@@ -120,7 +135,10 @@ export async function checkBrowser(base, ids) {
           undefined,
           { timeout: 5000 },
         );
-        if (id === ids[0]) await checkRoutingNotice(page);
+        if (id === ids[0]) {
+          await checkLocalFonts(page);
+          await checkRoutingNotice(page);
+        }
         await page.locator('a[href^="happ://add/"]').first().click({ timeout: 5000 });
         assert.equal(await page.evaluate(() => window.selectedProfile), base + "/" + id);
         await page.evaluate(() => {
