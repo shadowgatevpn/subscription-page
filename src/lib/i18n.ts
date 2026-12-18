@@ -28,6 +28,18 @@ export const TRANSLATIONS = {
     quotaWarn: "Использовано более 80% квоты — следите за расходом.",
     quotaDanger: "Квота почти исчерпана — трафик скоро закончится.",
     installTitle: "Установка",
+    routeNotice:
+      "В профилях с исключениями некоторые сервисы открываются без VPN. Они видят IP вашей сети.",
+    routeDetails: "Какие сервисы подключаются напрямую",
+    routeBanks: "Банки и платежи — Т-Банк, Сбер, Альфа-Банк, ВТБ и СБП.",
+    routePublic: "Государственные сервисы — Госуслуги и ЕСИА, ФНС и mos.ru.",
+    routeStores: "Покупки и объявления — Ozon, Wildberries, Авито, Яндекс Маркет и Циан.",
+    routeMaps: "Транспорт и карты — Яндекс Go, РЖД, Аэрофлот, 2ГИС и Яндекс Карты.",
+    routeFood: "Доставка — Самокат, Купер и Яндекс Еда.",
+    routeOther:
+      "В профилях Default, roscom_routing и eGames исключения также охватывают локальную сеть и отдельные сайты Яндекса и VK.",
+    routeLimits:
+      "Правило срабатывает, когда приложение распознаёт домен из списка. У платёжной формы или страницы входа может быть другой домен. В ссылках на отдельный сервер и списках URI этих правил нет.",
     copySubscriptionAria: "Скопировать ссылку подписки",
     copyLink: "Скопировать ссылку",
     copyToast: "Ссылка скопирована",
@@ -71,6 +83,18 @@ export const TRANSLATIONS = {
     quotaWarn: "More than 80% of the quota is used. Keep an eye on usage.",
     quotaDanger: "The quota is almost used up. Traffic will run out soon.",
     installTitle: "Setup",
+    routeNotice:
+      "In profiles with exceptions, some services connect outside the VPN. They see your network’s public IP address.",
+    routeDetails: "Which services connect directly",
+    routeBanks: "Banking and payments — T-Bank, Sber, Alfa-Bank, VTB and SBP.",
+    routePublic: "Public services — Gosuslugi and ESIA, the Federal Tax Service and mos.ru.",
+    routeStores: "Shopping and listings — Ozon, Wildberries, Avito, Yandex Market and Cian.",
+    routeMaps: "Travel and maps — Yandex Go, Russian Railways, Aeroflot, 2GIS and Yandex Maps.",
+    routeFood: "Delivery — Samokat, Kuper and Yandex Eats.",
+    routeOther:
+      "Default, roscom_routing and eGames also have exceptions for local networks and selected Yandex and VK sites.",
+    routeLimits:
+      "The rule applies when your app recognises a listed domain. Payment and sign-in pages may use other domains. Single-server links and URI lists do not include these rules.",
     copySubscriptionAria: "Copy subscription link",
     copyLink: "Copy link",
     copyToast: "Link copied",
@@ -112,6 +136,19 @@ export const TRANSLATIONS = {
     quotaWarn: "Has usado mas del 80% de la cuota. Vigila el consumo.",
     quotaDanger: "La cuota casi se ha agotado. El trafico terminara pronto.",
     installTitle: "Instalacion",
+    routeNotice:
+      "En los perfiles con excepciones, algunos servicios se abren fuera de la VPN y ven la dirección IP pública de tu red.",
+    routeDetails: "Qué servicios se conectan directamente",
+    routeBanks: "Bancos y pagos — T-Bank, Sber, Alfa-Bank, VTB y SBP.",
+    routePublic:
+      "Servicios públicos — Gosuslugi y ESIA, el Servicio Federal de Impuestos y mos.ru.",
+    routeStores: "Compras y anuncios — Ozon, Wildberries, Avito, Yandex Market y Cian.",
+    routeMaps: "Transporte y mapas — Yandex Go, Ferrocarriles Rusos, Aeroflot, 2GIS y Yandex Maps.",
+    routeFood: "Reparto — Samokat, Kuper y Yandex Eats.",
+    routeOther:
+      "Los perfiles Default, roscom_routing y eGames también incluyen excepciones para redes locales y algunos sitios de Yandex y VK.",
+    routeLimits:
+      "La regla se aplica cuando la app reconoce un dominio de la lista. Las páginas de pago o de inicio de sesión pueden usar otros dominios. Los enlaces a un solo servidor y las listas de URI no incluyen estas reglas.",
     copySubscriptionAria: "Copiar enlace de suscripcion",
     copyLink: "Copiar enlace",
     copyToast: "Enlace copiado",
@@ -153,6 +190,19 @@ export const TRANSLATIONS = {
     quotaWarn: "Mehr als 80% des Kontingents sind verbraucht. Behalten Sie die Nutzung im Blick.",
     quotaDanger: "Das Kontingent ist fast verbraucht. Der Traffic lauft bald aus.",
     installTitle: "Einrichtung",
+    routeNotice:
+      "Bei Profilen mit Ausnahmen verbinden sich einige Dienste ohne VPN. Sie sehen die öffentliche IP-Adresse deines Netzwerks.",
+    routeDetails: "Welche Dienste sich direkt verbinden",
+    routeBanks: "Banken und Zahlungen — T-Bank, Sber, Alfa-Bank, VTB und SBP.",
+    routePublic: "Behördendienste — Gosuslugi und ESIA, die Steuerbehörde und mos.ru.",
+    routeStores: "Einkäufe und Anzeigen — Ozon, Wildberries, Avito, Yandex Market und Cian.",
+    routeMaps:
+      "Verkehr und Karten — Yandex Go, Russische Eisenbahnen, Aeroflot, 2GIS und Yandex Maps.",
+    routeFood: "Lieferdienste — Samokat, Kuper und Yandex Eats.",
+    routeOther:
+      "Default, roscom_routing und eGames haben außerdem Ausnahmen für lokale Netzwerke und ausgewählte Websites von Yandex und VK.",
+    routeLimits:
+      "Die Regel greift, wenn die App eine aufgeführte Domain erkennt. Zahlungs- und Anmeldeseiten können andere Domains verwenden. Links zu einzelnen Servern und URI-Listen enthalten diese Regeln nicht.",
     copySubscriptionAria: "Abo-Link kopieren",
     copyLink: "Link kopieren",
     copyToast: "Link kopiert",
